@@ -56,3 +56,18 @@ def test_allocate_with_serviceability_prices_the_shipment():
     assert d["shipments"][0]["recommended"] == "delhivery"
     # No performance file, so the risk is the baseline prior and the reason says so.
     assert any("baseline risk" in x for x in d["shipments"][0]["options"][0]["reasons"])
+
+
+def test_too_many_shipments_is_refused():
+    """Byte caps do not bound this endpoint; the row product does."""
+    from app.main import MAX_SHIPMENTS
+    head = SHIPS.split("\n")[0] + "\n"
+    rows = "".join(
+        f"S{i},560030,560030,metro,0.4,10,10,10,999,prepaid,0\n"
+        for i in range(MAX_SHIPMENTS + 1)
+    )
+    r = client.post("/api/allocate", files={
+        "shipments": ("s.csv", head + rows, "text/csv"),
+        "rate_cards": ("r.csv", RATES, "text/csv"),
+    })
+    assert r.status_code == 413
