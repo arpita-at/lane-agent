@@ -1,0 +1,9 @@
+reference,origin_pin,dest_pin,zone,weight_kg,length_cm,breadth_cm,height_cm,order_value,payment_mode,promised_days
+SHP-1001,560030,110001,north,0.4,18,12,8,649,prepaid,4
+SHP-1002,560030,110001,north,0.4,18,12,8,649,cod,4
+SHP-1003,560030,560030,metro,1.2,22,16,10,1249,prepaid,2
+SHP-1004,560030,560030,metro,0.6,45,38,30,899,prepaid,2
+SHP-1005,560030,781001,north,2.4,30,24,18,4299,prepaid,6
+SHP-1006,560030,403516,south,0.8,20,14,10,1899,cod,5
+SHP-1007,560030,744101,south,1.0,20,15,12,799,prepaid,7
+SHP-1008,560030,110001,north,0.5,16,11,7,249,cod,4

@@ -1,0 +1,9 @@
+[project]
+name = "lane-agent"
+version = "0.1.0"
+description = "Carrier selection scored on landed cost: freight plus expected damage, NDR, RTO and SLA breach, with small-sample risk shrunk toward baseline."
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

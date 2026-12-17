@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lane-agent</title>
+<style>
+  :root { --ink:#11161c; --mute:#5d6b7a; --line:#e2e7ec; --bg:#f7f9fb;
+          --ok:#0f7b4f; --warn:#a8600a; --stop:#a3241c; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:36px 20px 64px; }
+  h1 { font-size:25px; margin:0 0 4px; letter-spacing:-.015em; }
+  .sub { color:var(--mute); margin:0 0 28px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .tile .k { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  .tile .v { font-size:23px; font-variant-numeric:tabular-nums; margin-top:5px; }
+  .tile.good .v { color:var(--ok); } .tile.warn .v { color:var(--warn); }
+  .note { background:#fffdf5; border:1px solid #f0e3bd; border-radius:10px;
+          padding:13px 16px; margin:16px 0 26px; color:#5f4b16; font-size:14px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.07em; color:var(--mute); margin:30px 0 10px; }
+  .ship { background:var(--card); border:1px solid var(--line); border-radius:10px;
+          padding:15px 17px; margin-bottom:12px; }
+  .shiphead { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .ref { font-weight:600; }
+  .why { color:var(--mute); font-size:13.5px; margin:7px 0 11px; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); font-size:13.5px; }
+  th { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
+  tr:last-child td { border-bottom:0; }
+  td.n,th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.win td { background:#f2fbf6; }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:99px;
+          border:1px solid var(--line); background:#fbfcfd; white-space:nowrap; }
+  .pill.ok { color:var(--ok); border-color:#bfe3d0; background:#f2fbf6; }
+  .pill.low { color:var(--warn); border-color:#f0e0bd; background:#fffaf0; }
+  .pill.no { color:var(--stop); border-color:#f0cdc9; background:#fdf4f3; }
+  .rs { color:var(--mute); font-size:12.5px; }
+  .foot { color:var(--mute); font-size:13px; margin-top:34px; }
+  code { background:#eef2f6; padding:1px 5px; border-radius:4px; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>lane-agent</h1>
+  <p class="sub">Carrier selection priced on landed cost: freight plus the damage, failed deliveries, returns and broken promises that follow it. Synthetic sample.</p>
+  <div id="tiles" class="tiles"></div>
+  <div class="note" id="note"></div>
+  <h2>Shipments</h2>
+  <div id="ships"></div>
+  <p class="foot">Rules decide and the engine books nothing: booking a consignment costs real money
+  and is not idempotent, so that call belongs to the system that owns the shipment. Run it with
+  <code>uvicorn app.main:app --reload</code>.</p>
+</div>
+<script>
+const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", {maximumFractionDigits: 0});
+const f2  = n => Number(n || 0).toFixed(2);
+
+fetch("api/sample").then(r => r.json()).then(d => {
+  const t = d.totals;
+  document.getElementById("tiles").innerHTML = [
+    ["Landed, recommended", inr(t.landed_cost_recommended), ""],
+    ["If cheapest freight", inr(t.landed_cost_if_cheapest_freight), ""],
+    ["Avoided", inr(t.saving), "good"],
+    ["Disagreements", t.disagreements + " of " + t.priced, ""],
+    ["Low-confidence picks", t.low_confidence_picks, "warn"],
+    ["Unserviceable", t.unserviceable, ""],
+  ].map(([k,v,c]) => `<div class="tile ${c}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+  document.getElementById("note").textContent =
+    `Risk is ${inr(t.risk_component)} of the ${inr(t.landed_cost_recommended)} landed total, and the `
+    + `rate card does not show any of it. On ${t.disagreements} of ${t.priced} priced shipments the `
+    + `cheapest freight is not the cheapest shipment. ${t.low_confidence_picks} picks rest on a lane `
+    + `with thin history: shrinkage pulls those toward baseline but does not remove the pull, so they `
+    + `are counted here for a human to look at.`;
+
+  document.getElementById("ships").innerHTML = d.shipments.map(s => {
+    if (!s.recommended) {
+      return `<div class="ship"><div class="shiphead"><span class="ref">${s.reference}</span>
+        <span class="pill no">no serviceable carrier</span></div>
+        <div class="why">${s.why}</div></div>`;
+    }
+    const conf = s.confidence === "low" ? `<span class="pill low">thin history</span>`
+               : `<span class="pill ok">${s.confidence} confidence</span>`;
+    const rows = s.options.map(o => `
+      <tr class="${o.carrier === s.recommended ? "win" : ""}">
+        <td>${o.carrier}</td>
+        <td class="n">${o.chargeable_kg}</td>
+        <td class="n">${f2(o.freight)}</td>
+        <td class="n">${f2(o.cod_fee)}</td>
+        <td class="n">${f2(o.risk_cost)}</td>
+        <td class="n"><strong>${f2(o.landed_cost)}</strong></td>
+        <td class="n">${o.transit_p90 || "—"}</td>
+        <td class="rs">${o.reasons.join("; ") || "—"}</td>
+      </tr>`).join("");
+    const excl = s.excluded.length
+      ? `<div class="rs" style="margin-top:8px">Excluded: ${s.excluded.map(e => e.carrier).join(", ")} (not serviceable at ${s.dest_pin})</div>`
+      : "";
+    return `<div class="ship">
+      <div class="shiphead">
+        <span class="ref">${s.reference}</span>
+        <span class="pill">${s.zone}</span>
+        <span class="pill">${s.payment_mode}</span>
+        <span class="pill">order ${inr(s.order_value)}</span>
+        ${conf}
+        ${s.disagrees ? `<span class="pill ok">saves ${inr(s.saving)}</span>` : ""}
+      </div>
+      <div class="why">${s.why}</div>
+      <table><thead><tr>
+        <th>Carrier</th><th class="n">Chg kg</th><th class="n">Freight</th><th class="n">COD</th>
+        <th class="n">Risk</th><th class="n">Landed</th><th class="n">p90</th><th>Notes</th>
+      </tr></thead><tbody>${rows}</tbody></table>
+      ${excl}
+    </div>`;
+  }).join("");
+});
+</script>
+</body>
+</html>
