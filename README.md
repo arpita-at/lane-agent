@@ -32,7 +32,7 @@ shipment.
 ```
 landed cost, recommended         1,641.38
 landed cost, cheapest freight    1,789.79
-avoided                            148.41   (9.0%)
+avoided                            148.41   (8.3%)
 
 freight component                1,278.70
 risk component                     362.68   (22% of landed cost)
@@ -155,6 +155,12 @@ probably overpowered relative to freight and wants re-checking against actual ou
 The other number worth watching is `low_confidence_picks`, for the reason above.
 
 ---
+
+## Product case study and acceptance checks
+
+[Product requirements, prioritisation and pilot plan](docs/product-brief.md) · [Postman API collection](docs/lane-agent.postman_collection.json)
+
+The cost reduction is measured against the cheapest-freight baseline: INR 148.41 / INR 1,789.79 = 8.29%. The Postman collection contains five requests and nine assertions, verified locally through Newman.
 
 ## Run it
 
