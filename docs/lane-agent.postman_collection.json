@@ -1,0 +1,198 @@
+{
+  "info": {
+    "name": "Lane Agent | Product API acceptance checks",
+    "description": "Reproducible local API walkthrough using the repository synthetic shipment data. Run with newman from the repository root or import into Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Healthy service', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().ok).to.eql(true); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Sample allocation and KPI baseline",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sample returns eight shipments, seven priced', () => { pm.response.to.have.status(200); const t=pm.response.json().totals; pm.expect(t.shipments).to.eql(8); pm.expect(t.priced).to.eql(7); pm.expect(t.unserviceable).to.eql(1); });",
+              "pm.test('Cost improvement is approximately 8.3% versus baseline', () => { const t=pm.response.json().totals; const pct=100*(t.landed_cost_if_cheapest_freight-t.landed_cost_recommended)/t.landed_cost_if_cheapest_freight; pm.expect(pct).to.be.closeTo(8.29,0.02); });",
+              "pm.test('Four carrier decisions differ and three are low confidence', () => { const t=pm.response.json().totals; pm.expect(t.disagreements).to.eql(4); pm.expect(t.low_confidence_picks).to.eql(3); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/sample",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "sample"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Missing required inputs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Mandatory CSV inputs are required', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Safe fallback without serviceability",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing serviceability returns no eligible carriers', () => { pm.response.to.have.status(200); const t=pm.response.json().totals; pm.expect(t.priced).to.eql(0); pm.expect(t.unserviceable).to.eql(8); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocate"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "shipments",
+              "type": "file",
+              "src": "samples/shipments.csv"
+            },
+            {
+              "key": "rate_cards",
+              "type": "file",
+              "src": "samples/rate_cards.csv"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Allocate uploaded sample CSVs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sample returns eight shipments, seven priced', () => { pm.response.to.have.status(200); const t=pm.response.json().totals; pm.expect(t.shipments).to.eql(8); pm.expect(t.priced).to.eql(7); pm.expect(t.unserviceable).to.eql(1); });",
+              "pm.test('Cost improvement is approximately 8.3% versus baseline', () => { const t=pm.response.json().totals; const pct=100*(t.landed_cost_if_cheapest_freight-t.landed_cost_recommended)/t.landed_cost_if_cheapest_freight; pm.expect(pct).to.be.closeTo(8.29,0.02); });",
+              "pm.test('Four carrier decisions differ and three are low confidence', () => { const t=pm.response.json().totals; pm.expect(t.disagreements).to.eql(4); pm.expect(t.low_confidence_picks).to.eql(3); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocate"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "shipments",
+              "type": "file",
+              "src": "samples/shipments.csv"
+            },
+            {
+              "key": "rate_cards",
+              "type": "file",
+              "src": "samples/rate_cards.csv"
+            },
+            {
+              "key": "performance",
+              "type": "file",
+              "src": "samples/performance.csv"
+            },
+            {
+              "key": "serviceability",
+              "type": "file",
+              "src": "samples/serviceability.csv"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
